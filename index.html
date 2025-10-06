@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>|★ Kenia OS ||° ★ </title>
+  <style>
+    :root{
+      --green:#00ff6a;
+      --green-dim:#00c94f;
+      --bg:#000;
+      --scan: linear-gradient(rgba(0,0,0,0) 50%, rgba(0,0,0,.12) 51%);
+    }
+    *{ box-sizing:border-box; margin:0; padding:0; }
+    html,body{ height:100%; background:var(--bg); font-family: "Courier New", monospace; }
+    body{ overflow:hidden; color:var(--green); }
+
+    /* CRT + scanlines */
+    .crt{ position:fixed; inset:0; overflow:hidden; }
+    .crt::before{ content:""; position:absolute; inset:-2px; pointer-events:none;
+      background:radial-gradient(circle at 50% 50%, rgba(0,255,100,.08) 0%, rgba(0,0,0,0) 55%),
+                 radial-gradient(circle at 50% 50%, rgba(0,0,0,.7) 80%, rgba(0,0,0,1) 100%);
+      mix-blend-mode: screen; }
+    .crt::after{ content:""; position:absolute; inset:0; background-size:100% 3px; background-image:var(--scan); opacity:.35; pointer-events:none; }
+
+    canvas.matrix{ position:absolute; inset:0; z-index:0; }
+
+    .ui{ position:relative; z-index:2; width:100%; height:100%; display:flex; align-items:center; justify-content:center; }
+
+    .panel{ position:relative; display:flex; flex-direction:column; align-items:center; gap:16px; text-align:center; padding:32px 24px; }
+
+    .title{ font-size: clamp(42px, 9vw, 120px); font-weight:900; letter-spacing:.18em; color:var(--green);
+      text-shadow:
+        0 0 6px var(--green),
+        0 0 14px var(--green),
+        2px 0 0 #0f0,
+       -2px 0 0 #0f0,
+        0 2px 0 #0f0,
+        0 -2px 0 #0f0;
+      image-rendering: pixelated;
+      transform: translateZ(0);
+      animation: chroma 2s infinite ease-in-out;
+    }
+
+    @keyframes chroma{
+      0%,100%{ filter: drop-shadow(0 0 1px #0f0) drop-shadow(0 0 8px #0f0); }
+      50%{ filter: drop-shadow(2px 0 0 #0ff) drop-shadow(-2px 0 0 #f00) drop-shadow(0 0 12px #0f0); }
+    }
+
+    .skull{ font-size: clamp(64px, 12vw, 160px); line-height:1; filter: drop-shadow(0 0 12px var(--green)); animation:pulse 2.2s infinite; }
+    @keyframes pulse{ 0%,100%{ transform:scale(1); opacity:1 } 50%{ transform:scale(1.08); opacity:.9 } }
+
+    .blink{ animation: blink .7s step-end infinite; }
+    @keyframes blink{ 50%{ opacity:0 } }
+
+    .sub{ opacity:.85; font-size: clamp(14px, 2.4vw, 20px); }
+
+    .fake-code{ position:absolute; top:14px; left:14px; right:auto; bottom:auto; width:min(520px, 80vw); font-size:12px; line-height:1.35; opacity:.8; white-space:pre-wrap; z-index:2; }
+
+    .progress{ width:min(440px, 86vw); height:10px; border:1px solid var(--green); box-shadow:0 0 10px var(--green); position:relative; overflow:hidden; margin-top:6px; }
+    .bar{ position:absolute; left:0; top:0; bottom:0; width:0%; background:linear-gradient(90deg, #014b20, var(--green)); box-shadow:0 0 6px var(--green); transition: width .22s linear; }
+
+    .cursor{ position:fixed; width:18px; height:18px; border:2px solid var(--green); box-shadow:0 0 12px var(--green); border-radius:2px; pointer-events:none; z-index:9; transform:translate(-50%,-50%); mix-blend-mode:screen; }
+
+    .key-display{ position:fixed; right:16px; top:50%; transform:translateY(-50%); border:1px solid var(--green); padding:12px 16px; box-shadow:0 0 12px var(--green); font-size:18px; letter-spacing:.2em; background:rgba(0, 20, 0, .25); }
+
+    .hint{ position:fixed; bottom:18px; left:50%; transform:translateX(-50%); font-size:14px; opacity:.6; }
+
+    .start-overlay{ position:fixed; inset:0; background:rgba(0,0,0,.85); display:flex; align-items:center; justify-content:center; z-index:5; }
+    .start-card{ border:1px solid var(--green); box-shadow:0 0 18px var(--green); padding:22px 28px; text-align:center; max-width:560px; margin:0 12px; }
+    .btn{ display:inline-block; margin-top:14px; border:1px solid var(--green); padding:10px 16px; color:var(--green); background:rgba(0, 30, 0, .3); cursor:pointer; user-select:none; }
+    .btn:active{ transform: translateY(1px); }
+
+    .restored{ display:flex; align-items:center; justify-content:center; height:100vh; font-size:42px; text-shadow:0 0 10px var(--green); }
+  </style>
+</head>
+<body>
+
+  <!-- Inicio seguro por gesto del usuario -->
+  <div class="start-overlay" id="start">
+    <div class="start-card">
+      <div style="font-size:22px; margin-bottom:8px;">Simulación de seguridad</div>
+      <div style="opacity:.85;">Pulsa Iniciar para comenzar en pantalla completa. Para salir escribe la secuencia secreta.</div>
+      <div class="btn" id="btnStart">Iniciar</div>
+      <div style="margin-top:10px; font-size:12px; opacity:.6">Consejo: el modo pantalla completa puede requerir interacción previa (click/tap).</div>
+    </div>
+  </div>
+
+  <div class="crt" id="crt">
+    <canvas class="matrix" id="matrix"></canvas>
+    <div class="ui">
+      <div class="panel">
+        <div class="skull">💀</div>
+        <div class="title">TE HACKEARON</div>
+        <div class="sub">⚠ SISTEMA COMPROMETIDO • DESCARGANDO PAQUETES...</div>
+        <div class="progress" aria-label="Progreso simulado"><div class="bar" id="bar"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fake-code" id="code">
+> ACCESO NO AUTORIZADO DETECTADO
+> INICIANDO PROTOCOLO DE EXFILTRACIÓN
+> SESIÓN: 192.168.1.77 :: TOKEN: ok
+> DESCARGANDO: credenciales.enc  ███████░ 76%
+> INYECTANDO PAYLOAD ............ OK
+> BLOQUEANDO ENTRADA DE USUARIO . OK
+  </div>
+
+  <div class="key-display" id="keyDisplay">[ _ _ _ ]</div>
+  <div class="hint">Escribe la secuencia para salir</div>
+  <div class="cursor" id="cursor"></div>
+
+  <script>
+    (function(){
+      const state = { unlocked:false, seq:"", correct:"123", tryReenter:true };
+
+      // Fullscreen helpers
+      async function enterFullscreen(){
+        const el = document.documentElement;
+        try{
+          if (el.requestFullscreen) await el.requestFullscreen();
+          else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+          else if (el.msRequestFullscreen) await el.msRequestFullscreen();
+        }catch(e){ /* ignore */ }
+      }
+      async function exitFullscreen(){
+        try{
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+          else if (document.msExitFullscreen) await document.msExitFullscreen();
+        }catch(e){ /* ignore */ }
+      }
+
+      // Start overlay
+      const start = document.getElementById('start');
+      const btnStart = document.getElementById('btnStart');
+      btnStart.addEventListener('click', async () => {
+        await enterFullscreen();
+        start.style.display = 'none';
+        boot();
+      });
+
+      document.addEventListener('fullscreenchange', () => {
+        if(!document.fullscreenElement && !state.unlocked && state.tryReenter){
+          // Attempt to re-enter after a moment (broma más convincente)
+          setTimeout(() => enterFullscreen(), 220);
+        }
+      });
+
+      // Matrix background
+      const canvas = document.getElementById('matrix');
+      const ctx = canvas.getContext('2d');
+      function sizeCanvas(){ canvas.width = innerWidth; canvas.height = innerHeight; }
+      sizeCanvas(); addEventListener('resize', sizeCanvas);
+
+      const chars = '01░▒▓アイウエオカキクケコサシスセソタチツテト';
+      const fontSize = 16;
+      let cols = Math.floor(canvas.width / fontSize);
+      let drops = new Array(cols).fill(1);
+
+      function draw(){
+        ctx.fillStyle = 'rgba(0,0,0,0.06)';
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.fillStyle = '#00ff6a';
+        ctx.font = fontSize+'px monospace';
+        for (let i=0;i<drops.length;i++){
+          const txt = chars[Math.floor(Math.random()*chars.length)];
+          ctx.fillText(txt, i*fontSize, drops[i]*fontSize);
+          if (drops[i]*fontSize > canvas.height && Math.random()>0.975){ drops[i]=0; }
+          drops[i]++;
+        }
+      }
+      const raf = setInterval(draw, 33);
+
+      // Cursor personalizado
+      const cursor = document.getElementById('cursor');
+      document.addEventListener('mousemove', (e)=>{
+        cursor.style.left = e.clientX + 'px';
+        cursor.style.top  = e.clientY + 'px';
+      });
+
+      // Progress bar fake
+      const bar = document.getElementById('bar');
+      let p=0;
+      const progTimer = setInterval(()=>{
+        if (p < 96) p += Math.random()*3.6; else p += Math.random()*0.6;
+        if (p>99.4) p = 99.4;
+        bar.style.width = p.toFixed(1) + '%';
+      }, 180);
+
+      // Key sequence logic
+      const keyDisplay = document.getElementById('keyDisplay');
+      function renderSeq(){
+        const s = state.seq.padEnd(3,'_').split('').join(' ');
+        keyDisplay.textContent = `[ ${s} ]`;
+      }
+
+      document.addEventListener('keydown', (e)=>{
+        // Bloqueos ligeros (no garantizados en todos los navegadores)
+        const k = e.key.toLowerCase();
+        if (['f11','escape'].includes(k) || (e.ctrlKey && ['w','r','t','n','p','+','-','0'].includes(k))) {
+          e.preventDefault();
+          return false;
+        }
+        if (k>='0' && k<='9'){
+          state.seq += k;
+          if (state.seq.length>3) state.seq = state.seq.slice(-3);
+          renderSeq();
+          if (state.seq === state.correct){
+            unlock();
+          }
+        }
+      }, {capture:true});
+
+      function unlock(){
+        state.unlocked = true;
+        state.tryReenter = false;
+        clearInterval(progTimer);
+        clearInterval(raf);
+        exitFullscreen();
+        document.body.innerHTML = '<div class="restored">✓ SISTEMA RESTAURADO</div>';
+      }
+
+      // Fake code ticker
+      const code = document.getElementById('code');
+      const lines = [
+        '> ESCALANDO PRIVILEGIOS ............ OK',
+        '> MONTANDO VOLUMENES ............... OK',
+        '> EXFILTRACIÓN EN CURSO ............ 98%',
+        '> CIFRANDO LOGS .................... OK',
+        '> LIMPIEZA DE HUELLAS .............. OK',
+      ];
+      let li=0;
+      function tick(){
+        if (li < lines.length){ code.textContent += '\n' + lines[li++]; }
+      }
+      setInterval(tick, 900);
+
+      function boot(){
+        // Vibración ligera en móviles (si disponible)
+        if (navigator.vibrate){
+          setInterval(()=> navigator.vibrate(120), 2400);
+        }
+        renderSeq();
+      }
+
+      // Accesibilidad básica
+      document.getElementById('crt').setAttribute('role','application');
+    })();
+  </script>
+</body>
+</html>
